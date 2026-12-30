@@ -1,4 +1,4 @@
 interface:
   display_name: "寸进"
-  short_description: "在寸进里记待办、拆分项目、查前置任务、计时和复盘工作"
+  short_description: "在寸进里导入任务、核算目标工时、安排今天、管理计时和复盘估时"
   default_prompt: "用 $inchward 查看寸进里正在做和已暂停的事，帮我挑一件接下来能推进的事，先别改记录。"
