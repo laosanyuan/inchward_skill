@@ -160,7 +160,7 @@ def parse_plan(plan, by_name):
                     Decimal("0.01"), rounding=ROUND_HALF_UP
                 )
             )
-        elif "minutes" not in row and kind in ("normal", "scheduled_start"):
+        elif kind in ("normal", "scheduled_start"):
             missing.append(name)
         items[name] = item
         after = row.get("after", [])
@@ -201,8 +201,12 @@ def prepare(payload):
         "distinct",
         "checkpoint",
         "per_stage_limit",
+        "quadrant_mode",
     }:
         raise ValueError("导入参数有未识别的字段")
+    quadrant_mode = payload.get("quadrant_mode", False)
+    if not isinstance(quadrant_mode, bool):
+        raise TypeError("四象限开关须为布尔值")
     stages, by_name, existing = check_current(
         payload["project"], payload["current"], payload.get("query")
     )
@@ -322,16 +326,25 @@ def prepare(payload):
             if known:
                 items[name]["depends_on"] = known
             ready.append(items[name])
+    # 在首批写入前也要核对尚在等待前置的任务，已核实的旧记录无需补填。
+    missing = [name for name in missing if name not in matched]
+    needs_quadrant = [
+        name
+        for name, item in items.items()
+        if quadrant_mode and name not in matched and "quadrant" not in item
+    ]
     result = {
         "matched": matched,
         "waiting": waiting,
         "review": review,
         "needs_estimate": missing,
+        "needs_quadrant": needs_quadrant,
         "unverified": unverified,
         "next": None,
     }
     if (
         missing
+        or needs_quadrant
         or review
         or any(entry["field"] == "scheduled_at" for entry in unverified)
     ):
@@ -346,7 +359,14 @@ def prepare(payload):
 
 def prepare_groups(payload):
     """仅在已有全量查询权限时，按目标隔离校验，再把同一层的待创建项合并。"""
-    if payload.keys() - {"query", "current", "groups", "checkpoint", "per_stage_limit"}:
+    if payload.keys() - {
+        "query",
+        "current",
+        "groups",
+        "checkpoint",
+        "per_stage_limit",
+        "quadrant_mode",
+    }:
         raise ValueError("多目标导入参数有未识别的字段")
     groups = payload["groups"]
     if (
@@ -382,6 +402,7 @@ def prepare_groups(payload):
             query={"project_id": pid, "limit": 200},
             current={"count": len(rows), "tasks": rows},
             per_stage_limit=payload.get("per_stage_limit"),
+            quadrant_mode=payload.get("quadrant_mode", False),
         )
         if checkpoint is not None:
             scoped["checkpoint"] = checkpoint[pid]

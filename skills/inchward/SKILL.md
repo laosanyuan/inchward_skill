@@ -24,9 +24,15 @@ description: "用寸进（Inchward）MCP 记待办和计时、把纪要分批导
 
 任务估时读回时按寸进编辑框对每条 `estimate_m × 60` 四舍五入到整数分钟再求和。独立寸进直接取 `estimate_minutes`。累计秒数不做这种取整。基础工具同时计时上限为任务和独立寸进合计 3 件。免费版通常为每个目标 4 个阶段、每阶段 15 项（含已完成），仅在确认适用时据此预检。超限不擅自分组、删旧项或留下半份计划。
 
+## 新建前核对
+
+- 常规（含省略 `kind`）和到期开始必填正数预估。目标任务 `estimate_m` 用小时，半小时填 `0.5`。独立寸进 `estimate_minutes` 用整数分钟。到期开始、到期结束分别用 `scheduled_at` 指定开始、完成日期。人工检查和到期结束不填估时。周期寸进计划用 `recurrence_rule` 指定开始日期和重复规则。
+- 已明确每项分类时直接按用户选择传 `quadrant`。否则通过 `stats.overview` 查本账号 `data.quadrant_mode`，开启时每项都必须选类别，包括人工检查和到期结束。重要紧急用 `important_urgent`，重要不紧急用 `important_not_urgent`，紧急不重要用 `not_important_urgent`，不重要不紧急用 `not_important_not_urgent`。旧版未返回开关时向用户核实，别默认关闭。
+- 批量创建前一并列出缺少的估时、日期和类别，请用户补齐。可以给建议，等用户确认再写入。不要用默认一小时、第四象限或更换任务类型绕过必填要求。
+
 ## 日常操作
 
-1. **分清归属。** 独立小事用 `habits.create`，无需建目标。如「记一条寸进，取快递，15 分钟」用 `{"items":[{"name":"取快递","estimate_minutes":15}]}`。属于目标的任务用 `tasks.create`，先从 `goals.list` 返回的 `data.projects[].stages` 确定 `stage_id`。任务 `estimate_m` 用小时，半小时是 `0.5`。没有提到耗时就别把猜测记作用户的估时。用户指定目标但找不到时别改存独立寸进。
+1. **分清归属。** 独立小事用 `habits.create`，无需建目标。如「取快递，15 分钟，紧急但不重要」用 `{"items":[{"name":"取快递","estimate_minutes":15,"quadrant":"not_important_urgent"}]}`。属于目标的任务用 `tasks.create`，先从 `goals.list` 返回的 `data.projects[].stages` 确定 `stage_id`。用户指定目标但找不到时别改存独立寸进。
 2. **定位与查重。** `tasks.list`、`habits.list` 的 `name` 是模糊筛选。用名称、类型、状态、日期、目标和阶段核对精确记录。用户没说明是哪类时查两类。旧版 `tasks.list` 的 `project_name` 可能显示阶段名，按 `project_id`、`stage_id` 对照 `goals.list`。仍有重名只列能区分的候选，等用户选。新建前核对同范围的现有项，特别是重复导入、重试和周期实例。用户明确要再加一条时保留该意图。
 3. **只改指定字段。** `tasks.update`、`habits.update` 用 `items` 数组，每项传真实 `id` 和改动字段。改名用 `id` 加新 `name`。不回填整条记录、默认值、状态、版本和计时字段。省略和清空有区别。写入前核对这次授权，范围变化时再确认。若用户要求日期绝不能变，留意全自动排期可能由创建、依赖变动或完成触发，不能保证时先给草案。
 4. **区分日期。** 用账号时区解释相对时间，跨日或时区不明且影响结果时确认具体日期。指定安排在某天用成对的 `allocation_start_date`、`allocation_end_date`（同日就填相同的 `YYYY-MM-DD`），手动指定窗口时按当前接口填 `allocation_is_manual: true`。任务截止时间用 `due_date`，限定最早开始日才用 `kind: scheduled_start` 和 `scheduled_at`。时间戳带时区偏移。到期开始按日期限制，旧版可能按 UTC 判断。日期边界被拒时说明原因，不提前改日期来强制开始。用户只想收到通知时，不要把写入日期当作已设提醒。

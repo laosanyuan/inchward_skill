@@ -26,6 +26,7 @@
     "id":"00000000-0000-4000-8000-000000000001",
     "stages":[{"id":"00000000-0000-4000-8000-000000000002","project_id":"00000000-0000-4000-8000-000000000001","name":"制作","sort_order":0}]
   },
+  "quadrant_mode":false,
   "query":{"project_id":"00000000-0000-4000-8000-000000000001","limit":200},
   "current":{"count":0,"tasks":[]},
   "plan":[
@@ -37,9 +38,9 @@
 ```
 
 1. `project` 取 `goals.list` 选中的项目。`query` 原样复制实际用过的 `tasks.list` 参数，`current` 是该次完整的 `data`。只接受按目标、`limit=200` 的查询。切勿给默认 50 条、截断或筛选过的清单补一个假的 limit。脚本无法识别手工删掉的记录。触及 200 条时逐阶段查全，仍触顶则按状态拆分并按 ID 合并，查不全停止写入。保留状态、归属、类型、估时、前置和需要核实的字段。
-2. 计划内名称须唯一，`after` 引用计划名或现有任务名。可选 `note`、`quadrant`、含账号偏移的 `due_date`、成对的 `allocation_start_date` 和 `allocation_end_date`（自动附手动标记）。`kind` 可为 `normal`、`manual_check`、`scheduled_start`、`scheduled_complete`，定时项另给 `scheduled_at`，先按账号本地日期检查定时窗口。计时任务缺 `minutes` 会列入 `needs_estimate`，用户要留空时显式传 `null`。人工检查和定时完成不填估时。
+2. 计划内名称须唯一，`after` 引用计划名或现有任务名。可选 `note`、含账号偏移的 `due_date`、成对的 `allocation_start_date` 和 `allocation_end_date`（自动附手动标记）。`normal`（默认）和 `scheduled_start` 要给正整数 `minutes`，缺失和 `null` 都列入 `needs_estimate`。`manual_check` 和 `scheduled_complete` 不填估时。到期开始和到期结束须给带账号时区偏移的 `scheduled_at`。单目标和多目标都在最外层传从 `stats.overview` 核实的布尔值 `quadrant_mode`。开启时每条新任务都须填 `quadrant`，漏填列入 `needs_quadrant`。此开关只给预检脚本，不传给创建工具。
 3. 同名先核对期次、状态、备注、日期和归属。已确定是同一项，顶层加 `"reuse":{"录音":"已核实的 ID"}`。明确要另建一期则加 `"distinct":{"录音":["旧任务 ID"]}`，列全需排除的同名旧 ID。计划外前置也需用 `reuse` 指定。同名多条时用 ID 消歧。没依据就只问有歧义的部分。不得因旧项已完成就绑定为新一期的前置。用户只确认部分时，取包含全部必要前置的子计划重新检查。
-4. 退出码 `1` 有待核实的 `review`、`needs_estimate` 或不可见的定时时刻，`2` 是输入、冲突或回读错误。两者都停止写入。`0` 时先在本次会话保留完整 `checkpoint`，仅在用户已授权后将非空 `next` 作为 `tasks.create` 参数发送一次，保留新生成的 UUID。`waiting` 等待前置。把新查的 `current`、原计划与决定、刚才的 `checkpoint` 一起传回，重复到 `next` 为空。未提交的预览不要当成已发出的批次。`matched` 包含核实过的原有和新增记录，`checkpoint.issued` 只记录发出参数中的新 ID，回读一致才算新增。`unverified` 单独告知，例如列表未返回手动标记时只确认日期。
+4. 退出码 `1` 有待核实的 `review`、`needs_estimate`、`needs_quadrant` 或不可见的定时时刻，`2` 是输入、冲突或回读错误。两者都停止写入。`0` 时先在本次会话保留完整 `checkpoint`，仅在用户已授权后将非空 `next` 作为 `tasks.create` 参数发送一次，保留新生成的 UUID。`waiting` 等待前置。把新查的 `current`、原计划与决定、刚才的 `checkpoint` 一起传回，重复到 `next` 为空。未提交的预览不要当成已发出的批次。`matched` 包含核实过的原有和新增记录，`checkpoint.issued` 只记录发出参数中的新 ID，回读一致才算新增。`unverified` 单独告知，例如列表未返回手动标记时只确认日期。
 5. 遇到断线先回读，即使没有 `checkpoint` 也不能直接重发。没有确切编号就结合断线前的清单、此次操作和实际字段核对，模糊时停下。旧版的创建可能覆盖同 ID 记录，切勿把批次当作服务端幂等保证。没有正式撤销接口时，按批次列出本次新建、先前存在和已被修改的记录，检查下游引用、状态、备注与工时。只做撤销预览，不能保证无并发修改，未获用户确认不删除，不动复用项。
 
 ### 一份纪要涉及多个目标
